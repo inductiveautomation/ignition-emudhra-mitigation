@@ -2,11 +2,13 @@
 
 These scripts protect the Java runtimes bundled with Ignition against the compromised eMudhra intermediate CAs. They remove eMudhra's root certificates and Sectigo's AAA Certificate Services root from each runtime's trust store. Download them from the [latest release](../../releases/latest): its Windows script is signed by Inductive Automation, LLC, while the copy in this repository is unsigned.
 
+Ignition 8.1.56 and 8.3.11 already bundle a Java runtime without these roots, so upgrading fixes the gateway and the runtimes it hands out. The scripts are for earlier versions and for the Ignition 2027 beta, which still trusts four of the roots.
+
 ## What happened
 
 On 17 October 2026, researchers reported that the private keys of eight eMudhra intermediate CA certificates were compromised. An attacker holding one of these keys can create a certificate for any server name. Current web browsers and up-to-date operating systems already block the certificates.
 
-The Java runtime bundled with Ignition still trusts them, both through eMudhra's own emSign root and through Sectigo cross-signed copies of the intermediates that chain to the "AAA Certificate Services" root. Java does not check certificate revocation by default, so the CA's revocation of these certificates has no effect on Ignition. Current Java releases do not block them yet.
+Before Ignition 8.1.56 and 8.3.11, the Java runtime bundled with Ignition trusts them, both through eMudhra's own emSign root and through Sectigo cross-signed copies of the intermediates that chain to the "AAA Certificate Services" root. Java does not check certificate revocation by default, so the CA's revocation of these certificates has no effect on Ignition.
 
 Blocking the compromised certificates by fingerprint isn't enough. An attacker holding one of these keys can re-encode the intermediate certificate so that its fingerprint changes, and Java still trusts it. Oracle's guidance at https://ops.java/emudhra is to remove four root certificates from Java's trust store: the two the intermediates chain to, and eMudhra's emSign Root CA - G1 and G2.
 
@@ -138,7 +140,7 @@ docker run ... \
   inductiveautomation/ignition:<version>
 ```
 
-With Docker Compose, add the same mount to the gateway service's `volumes:` and run `docker compose up -d`. Make a new `cacerts` copy whenever you change the image version, and remove the mount once you upgrade to an Ignition release whose bundled Java includes the fix.
+With Docker Compose, add the same mount to the gateway service's `volumes:` and run `docker compose up -d`. Make a new `cacerts` copy whenever you change the image version, and remove the mount once you upgrade to Ignition 8.1.56, 8.3.11 or later.
 
 These commands are for images of Ignition 8.1.15 and later. Images of 8.1.14 and earlier unpack the runtime when the container starts, so for those, run the script inside the running container instead, then restart it. The first command installs `zip` and `unzip`, which the script needs to fix the Windows runtime the gateway hands out. Do this again whenever the container is recreated:
 
@@ -177,7 +179,7 @@ On a gateway fixed with the script, the runtime folder's name contains `.2026111
 - **After upgrading or reinstalling a launcher.**
 - **On a Windows gateway where version 2.0.0 of the script ran:** run the current version. Version 2.0.0 left the Windows runtime the gateway hands out in a form the launchers can't unpack, so Windows Designers and Vision Clients fail to start with `ZipException: only DEFLATED entries can have EXT descriptor`. The current version rebuilds that archive and reports it as `repaired:`. Run it even if you restored `jre-win.zip.orig` to get clients working: every Designer and Vision Client then downloads the fixed runtime once more, including any that downloaded the unfixed one.
 
-You can stop repeating these steps once you install an Ignition release whose bundled Java includes the fix. We will announce which release that is.
+You can stop repeating these steps once you install Ignition 8.1.56, 8.3.11 or later: their bundled Java no longer trusts these roots. Reinstall the launchers and Perspective Workstation from the upgraded gateway too, since they carry their own runtime. The Ignition 2027 beta still trusts four of the roots.
 
 ## Undo
 
